@@ -368,7 +368,7 @@ class CorrelationAnalysis:
         
         tau = optimization['x'][0]
                 
-        return tau, cubic_spline(tau), cubic_spline
+        return ufloat(tau, 0), ufloat(cubic_spline(tau), 0), cubic_spline
     
     def fit_parabola(self, ccf):
         """
