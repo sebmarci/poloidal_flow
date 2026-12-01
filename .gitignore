@@ -20,6 +20,11 @@ __pycache__
 *.jpg
 *.jpeg
 
+# Notebooks, one-off scripts and everything else i do not want to track
+notebooks/
+scripts/
+TDK/
+
 # Claude context (CLAUDE.md is just a symlink pointing to AGENTS.md)
 CLAUDE.md
 claude_context/
