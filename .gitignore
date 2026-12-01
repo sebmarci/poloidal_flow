@@ -24,6 +24,9 @@ __pycache__
 notebooks/
 scripts/
 TDK/
+processed_data/
+plasma_param_data/
+pickled_shot_data/
 
 # Claude context (CLAUDE.md is just a symlink pointing to AGENTS.md)
 CLAUDE.md
