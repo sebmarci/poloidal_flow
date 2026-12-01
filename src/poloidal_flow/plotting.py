@@ -129,7 +129,7 @@ class CCFPlotter:
         )
 
         # Compute cross-correlation
-        ccf = self.analyzer.ccf_window_single(data0, data1)
+        ccf = self.analyzer.ccf_window_single(data1, data0)
         time_lags = ccf.coordinate('Time lag')[0] * 1e6  # Convert to microseconds
 
         # Plot raw CCF data with shaded error band
