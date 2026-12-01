@@ -14,6 +14,25 @@ import numpy as np
 from typing import List
 from .config import ABESConfig
 
+# Just in case there are negative values in the time or sample coordinate
+def remove_negative_indices(dataobject):
+        timecoord = dataobject.get_coordinate_object("Time")
+        samplecoord = dataobject.get_coordinate_object("Sample")
+               
+        decrease_size_by = 0
+        while samplecoord.start < 0:
+            timecoord.start += timecoord.step[0]
+            samplecoord.start += samplecoord.step[0]
+            decrease_size_by += 1
+            
+        
+        dataobject.shape[0] -= decrease_size_by        
+        dataobject.del_coordinate("Sample")
+        dataobject.add_coordinate_object(samplecoord)
+        dataobject.del_coordinate("Time")
+        dataobject.add_coordinate_object(timecoord)
+        return dataobject
+
 class ABESDataReader:
     """
     Reader class for W7-X ABES data acquisition and preprocessing.
@@ -157,6 +176,10 @@ class ABESDataReader:
             object_name='Beam off',
             coordinates = {'Time': self.config.time_range}
         )
+        
+        defl0_timings = remove_negative_indices(defl0_timings)
+        defl1_timings = remove_negative_indices(defl1_timings)
+        off_timings = remove_negative_indices(off_timings)
         
         self.on_timings = [defl0_timings, defl1_timings]
         self.off_timings = off_timings
