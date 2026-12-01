@@ -27,8 +27,10 @@ TDK/
 processed_data/
 plasma_param_data/
 pickled_shot_data/
+cmos/
 
-# Claude context (CLAUDE.md is just a symlink pointing to AGENTS.md)
+# Claude (CLAUDE.md is just a symlink pointing to AGENTS.md)
 CLAUDE.md
+PLAN.md
 claude_context/
 
