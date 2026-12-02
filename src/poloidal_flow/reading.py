@@ -8,6 +8,7 @@ chopped: each deflection state is measured in beam-on periods and the
 interleaved beam-off periods give the background to subtract.
 """
 
+from copy import deepcopy
 import flap
 import flap_w7x_abes
 import numpy as np
@@ -374,3 +375,98 @@ class ABESDataReader:
             d_backsub = self.apply_bandpass(d_backsub)
             
         return d_beam_on, d_beam_off, d_backsub
+
+    def background_subtraction_multiple_avgs(self, deflection: int):
+
+        if not hasattr(self, 'raw_data'):
+            self.read_data_raw()
+                    
+        if not hasattr(self, 'on_timings'):
+            self.read_timings()
+
+        d_beam_on = self.raw_data.slice_data(slicing={'Sample': self.on_timings[deflection]})
+
+        d_beam_off = self.raw_data.slice_data(slicing={'Sample': self.off_timings})
+        d_beam_off = d_beam_off.slice_data(summing={'Rel. Sample in int(Sample)': 'Mean'})
+
+        # Time grid is identical for all channels, so build it once from channel 1
+        ref = self.raw_data.slice_data(slicing = {'Channel': 1})
+        ref = ref.slice_data(slicing={'Sample': self.on_timings[deflection]})
+        flap_w7x_abes.add_absolute_time_sample(ref)
+
+        # Dimension list for rel. Time in int(Sample) is 0
+        half_idx = ref.data.shape[0] // 2
+        timearray = ref.coordinate('Time')[0]
+        new_timearray = np.vstack((timearray[0, :], timearray[half_idx, :]))
+
+        all_channels_p0 = []
+        all_channels_p1 = []
+
+        for ch in range(1, 41):
+
+            newraw = self.raw_data.slice_data(slicing = {'Channel': ch})
+            beam_on = newraw.slice_data(slicing={'Sample': self.on_timings[deflection]})
+
+            all_channels_p0.append(np.mean(beam_on.data[:half_idx, :], axis = 0))
+            all_channels_p1.append(np.mean(beam_on.data[half_idx:, :], axis = 0))
+
+        all_channels_p0 = np.array(all_channels_p0)
+        all_channels_p1 = np.array(all_channels_p1)
+
+        # Same as in background_subtraction: interpolate the beam-off signal
+        # onto the time points of each half and subtract it channel by channel
+        off_time = d_beam_off.coordinate('Time')[0][0]
+
+        for i, off_data in enumerate(d_beam_off.data):
+            all_channels_p0[i] -= np.interp(new_timearray[0], off_time, off_data)
+            all_channels_p1[i] -= np.interp(new_timearray[1], off_time, off_data)
+            
+        time_coord_p0 = flap.Coordinate(
+            name = 'Time',
+            unit = 'Second',
+            start = new_timearray[0, 0],
+            step = new_timearray[0, 1] - new_timearray[0, 0],
+            mode = flap.coordinate.CoordinateMode(equidistant = True),
+            dimension_list = [1]
+        )
+
+        time_coord_p1 = flap.Coordinate(
+            name = 'Time',
+            unit = 'Second',
+            start = new_timearray[1, 0],
+            step =   new_timearray[0, 1] - new_timearray[0, 0],
+            mode = flap.coordinate.CoordinateMode(equidistant = True),
+            dimension_list = [1]
+        )
+                    
+        channel_coord = flap.Coordinate(
+            name = 'Channel number',
+            start = 1,
+            step = 1,            
+            mode = flap.coordinate.CoordinateMode(equidistant = True),
+            dimension_list = [0]
+        )
+        
+        p0 = flap.DataObject(
+            exp_id = self.config.exp_id,
+            data_title = 'W7-X ABES selected data',
+            data_source = 'W7X_ABES',
+            data_unit = flap.Unit(name = 'Signal', unit = 'Volt'),
+            data_array = all_channels_p0,
+            coordinates = [time_coord_p0, channel_coord]
+        )
+
+        p1 = flap.DataObject(
+            exp_id = self.config.exp_id,
+            data_title = 'W7-X ABES selected_data',
+            data_source = 'W7X_ABES',
+            data_unit = flap.Unit(name = 'Signal', unit = 'Volt'),
+            data_array = all_channels_p1,
+            coordinates = [time_coord_p1, channel_coord]
+        )
+
+        if self.config.bandpass_type is not None:    
+            p0 = self.apply_bandpass(p0)
+            p1 = self.apply_bandpass(p1)
+
+        return (p0, p1)
