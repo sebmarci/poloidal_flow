@@ -465,4 +465,8 @@ class ABESDataReader:
             coordinates = [time_coord_p1, channel_coord]
         )
 
+        if self.config.bandpass_type is not None:    
+            p0 = self.apply_bandpass(p0)
+            p1 = self.apply_bandpass(p1)
+
         return (p0, p1)
